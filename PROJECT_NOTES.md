@@ -46,7 +46,7 @@
 
 - [x] **Stage 0 — Setup:** Git, GitHub repo, Python environment, tools
 - [x] **Stage 1 — Extract:** Python script fetches KPI data from the SSB API
-- [ ] **Stage 2 — Load:** data into BigQuery *(in progress — project created)*
+- [x] **Stage 2 — Load:** data into BigQuery with `load/load_kpi.py` (44,748 rows) ✅
 - [ ] **Stage 3 — Transform:** dbt models, tests and documentation
 - [ ] **Stage 4 — Finish:** README, run script, optional automation
 
@@ -147,7 +147,7 @@ Committed as: `Add SSB KPI extract script` ✅
 
 ---
 
-## ☁️ Stage 2 — Load (in progress)
+## ☁️ Stage 2 — Load ✅
 
 ### 1. Google Cloud project
 - Created project **`rubinur-dataeg`** in the BigQuery console (see project card above).
@@ -157,13 +157,36 @@ Committed as: `Add SSB KPI extract script` ✅
 - Sandbox note: tables expire after 60 days — just re-run the scripts to rebuild.
 
 ### 2. Next steps
-- [ ] Create dataset: Explorer → **⋮** next to project → **Create dataset** → ID `raw`, location `EU`
-- [ ] Upload CSV by hand: **⋮** next to `raw` → **Create table** → Upload `data/kpi_raw.csv` → table `kpi` → ✅ Auto detect
-- [ ] First query:
+- [x] Create dataset ✅ (23 Dec): Explorer → **⋮** next to project → **Create dataset** → ID `raw`, location `EU` — leave *"Link to an external dataset"* unticked
+- [x] Upload CSV by hand ✅ (23 Dec): **⋮** next to `raw` → **Create table** → Upload `data/kpi_raw.csv` → Destination table `kpi`, table type *Native table* → ✅ Auto detect
+- [x] First query ✅:
   ```sql
   SELECT * FROM raw.kpi LIMIT 10;
   ```
-- [ ] Automate the upload with `load/load_kpi.py`
+- [x] Automate the upload with `load/load_kpi.py` ✅ → `Loaded 44748 rows into rubinur-dataeg.raw.kpi`
+
+### 3. Connecting my Mac to Google Cloud (one time)
+```bash
+conda install -c conda-forge google-cloud-sdk -y     # installs gcloud (v596.0.1)
+gcloud auth application-default login                # browser: same Google account → Select all → Continue
+gcloud auth application-default set-quota-project rubinur-dataeg   # removes the "quota project" warning
+```
+**Why:** scripts on my Mac need permission to write to my BigQuery project. The login saves a credentials file on my Mac (never in Git).
+
+### 4. The load script: `load/load_kpi.py`
+| Setting | Why |
+|---|---|
+| `skip_leading_rows=1` | skip the CSV header line |
+| explicit `schema` (all `STRING`) | name the columns myself; keep raw data exactly as it arrives |
+| `WRITE_TRUNCATE` | replace the table on every run, so re-running is safe (*idempotent*) |
+| `job.result()` | wait for BigQuery to finish before printing the row count |
+
+Run: `python load/load_kpi.py`
+
+### 💡 Lesson: why auto-detect failed
+When every column looks like text (the index has `..` for missing values), BigQuery can't tell the header from the data → it named columns `string_field_0/1/2` and loaded the header as a row. Fix: give the schema explicitly and skip 1 header row — now done in code, so it can't go wrong again.
+
+**Raw layer = text.** Converting `KpiIndMnd` to numbers and `Tid` to dates happens later in dbt. That's ELT: load as-is, transform in the warehouse.
 
 ---
 
@@ -190,6 +213,11 @@ Committed as: `Add SSB KPI extract script` ✅
 | `MAMBA_ROOT_PREFIX` warnings in terminal | Miniforge start-up notice, harmless | optional: `echo 'export MAMBA_ROOT_PREFIX="$HOME/miniforge3"' >> ~/.zshrc` |
 | "Invalid Python interpreter selected" | VS Code pointed at an old Python | `Cmd+Shift+P` → **Python: Select Interpreter** → `dataeng` |
 | dbt showed `1.13.0-b1 … Ahead of latest` | pip installed a beta | `pip install "dbt-core~=1.12.0"` |
+| BigQuery table had columns `string_field_0/1/2` | auto-detect couldn't find the header (all-text columns) | explicit schema + skip 1 header row in `load_kpi.py` |
+| Header line loaded as row 1 | *Header rows to skip* not set | same: the load script sets `skip_leading_rows=1` |
+| `gcloud: command not found` | Google Cloud SDK not installed | `conda install -c conda-forge google-cloud-sdk -y` |
+| `set-quota-project` error "credentials have not been set up" | ran before logging in | run `gcloud auth application-default login` first |
+| UserWarning "without a quota project" | quota project not set | `gcloud auth application-default set-quota-project rubinur-dataeg` |
 | "dbt v2 is available" message | announcement only | ignore — staying on dbt v1 |
 | `Ctrl+`` ` doesn't open terminal | Norwegian keyboard layout | **Terminal → New Terminal** from the menu bar |
 

@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: kpi_yearly_change
+    description: "Monthly year-on-year change in the consumer price index (12-month inflation) per consumer group."
+    columns:
+      - name: consumer_group
+        data_tests:
+          - not_null
+      - name: month_date
+        data_tests:
+          - not_null
+      - name: yoy_change_pct
+        description: "Percent change from the same month one year earlier. NULL for the first 12 months of data or where SSB has no value."

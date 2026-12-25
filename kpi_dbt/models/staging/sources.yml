@@ -1,0 +1,10 @@
+version: 2
+
+# Tell dbt where the raw data lives (loaded by load/load_kpi.py)
+sources:
+  - name: raw
+    database: rubinur-dataeg
+    schema: raw
+    tables:
+      - name: kpi
+        description: "Raw SSB consumer price index (table 03013), monthly, long format. All columns are text."

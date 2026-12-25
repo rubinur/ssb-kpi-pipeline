@@ -47,7 +47,7 @@
 - [x] **Stage 0 — Setup:** Git, GitHub repo, Python environment, tools
 - [x] **Stage 1 — Extract:** Python script fetches KPI data from the SSB API
 - [x] **Stage 2 — Load:** data into BigQuery with `load/load_kpi.py` (44,748 rows) ✅
-- [ ] **Stage 3 — Transform:** dbt models, tests and documentation
+- [x] **Stage 3 — Transform:** dbt staging view + mart table, 7/7 checks passing ✅ (25 Dec 2026)
 - [ ] **Stage 4 — Finish:** README, run script, optional automation
 
 ---
@@ -190,12 +190,51 @@ When every column looks like text (the index has `..` for missing values), BigQu
 
 ---
 
-## 🔄 Stage 3 — Transform with dbt *(to do)*
-- `dbt init` → BigQuery, OAuth, project `rubinur-dataeg`
-- `staging/stg_kpi.sql` → tidy columns, turn `2024M03` into a real date
-- `marts/kpi_yearly_change.sql` → yearly % change per group (window function `LAG`)
-- Tests (`not_null`, `accepted_values`) and docs: `dbt run` · `dbt test` · `dbt docs generate`
-- Free course alongside: **dbt Fundamentals** at learn.getdbt.com
+## 🔄 Stage 3 — Transform with dbt ✅
+
+### 1. Create and connect the dbt project
+```bash
+dbt init kpi_dbt          # bigquery → 1 (oauth) → rubinur-dataeg → analytics → 4 → 300 → EU
+cd kpi_dbt
+dbt debug                 # "All checks passed!"
+```
+- Settings live in `~/.dbt/profiles.yml` (on my Mac, **not** in Git — good practice).
+- dbt builds into the BigQuery dataset **`analytics`**; `raw` is never touched.
+
+### 2. The layers I built
+| Layer | File | Built as | What it does |
+|---|---|---|---|
+| Source | `models/staging/sources.yml` | — | points dbt at `rubinur-dataeg.raw.kpi` |
+| Staging | `models/staging/stg_kpi.sql` | **view** | English names, `2024M01` → real date, year/month, text → number, SSB `.`/`..` → NULL |
+| Mart | `models/marts/kpi_yearly_change.sql` | **table** (44.7k rows) | 12-month inflation per group with `LAG(cpi_index, 12)` |
+
+- Views vs tables set in `dbt_project.yml` (`staging: view`, `marts: table`).
+- The mart reads `{{ ref('stg_kpi') }}`, so dbt knows the order: raw → staging → mart.
+
+### 3. Tests (7/7 pass)
+- `not_null` on group and date, in both models (`.yml` files)
+- Custom singular test `tests/assert_one_row_per_group_and_month.sql` — no duplicates
+
+### 4. Commands
+```bash
+dbt run      # build models
+dbt test     # run tests
+dbt build    # run + test, in the right order  ← the one I use
+dbt docs generate && dbt docs serve   # browsable docs + lineage graph
+```
+
+### 💡 Window function: LAG
+`lag(cpi_index, 12) over (partition by consumer_group order by month_date)`
+= within each group, sorted by month, take the value 12 rows back (same month last year).
+Inflation = (this year − last year) / last year × 100.
+
+### 💡 Check against SSB
+```sql
+select month_date, cpi_index, yoy_change_pct
+from `rubinur-dataeg.analytics.kpi_yearly_change`
+where consumer_group = 'TOTAL'
+order by month_date desc limit 12
+```
 
 ## 🏁 Stage 4 — Finish *(to do)*
 - README with diagram, how to run, and one finding
@@ -219,6 +258,9 @@ When every column looks like text (the index has `..` for missing values), BigQu
 | `set-quota-project` error "credentials have not been set up" | ran before logging in | run `gcloud auth application-default login` first |
 | UserWarning "without a quota project" | quota project not set | `gcloud auth application-default set-quota-project rubinur-dataeg` |
 | "dbt v2 is available" message | announcement only | ignore — staying on dbt v1 |
+| Terminal text turned black on black | VS Code colour theme | drag mouse to highlight, or new terminal (trash icon), or Mac **Terminal** app |
+| `dbt debug`: *Not found: Project ubinur-dataeg* | typo when answering `dbt init` | `sed -i '' 's/: ubinur-dataeg/: rubinur-dataeg/' ~/.dbt/profiles.yml` |
+| `dbt run` opened a dbt sign-in page (auth.state.dbt.com) | bundled **dbt State** add-on (dbt Labs cloud) switched itself on | Ctrl+C, then `pip uninstall -y dbt-state` — not needed for dbt Core |
 | `Ctrl+`` ` doesn't open terminal | Norwegian keyboard layout | **Terminal → New Terminal** from the menu bar |
 
 ---

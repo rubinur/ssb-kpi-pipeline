@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: stg_kpi
+    description: "Cleaned monthly consumer price index (2015 = 100) per consumer group."
+    columns:
+      - name: consumer_group
+        description: "SSB consumer group code. TOTAL = all goods and services."
+        data_tests:
+          - not_null
+      - name: month_date
+        description: "First day of the month."
+        data_tests:
+          - not_null
+      - name: cpi_index
+        description: "Index value (2015 = 100). NULL where SSB has no data."

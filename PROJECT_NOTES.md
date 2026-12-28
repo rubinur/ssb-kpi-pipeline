@@ -48,7 +48,7 @@
 - [x] **Stage 1 — Extract:** Python script fetches KPI data from the SSB API
 - [x] **Stage 2 — Load:** data into BigQuery with `load/load_kpi.py` (44,748 rows) ✅
 - [x] **Stage 3 — Transform:** dbt staging view + mart table, 7/7 checks passing ✅ (25 Dec 2026)
-- [ ] **Stage 4 — Finish:** README, run script, optional automation
+- [x] **Stage 4 — Finish:** README with diagram, `run_pipeline.sh`, `requirements.txt` ✅ (27 Dec 2026)
 
 ---
 
@@ -236,10 +236,32 @@ where consumer_group = 'TOTAL'
 order by month_date desc limit 12
 ```
 
-## 🏁 Stage 4 — Finish *(to do)*
-- README with diagram, how to run, and one finding
-- `run_pipeline.sh` to run everything in order
-- Optional: GitHub Actions to run it monthly
+## 🏁 Stage 4 — Finish ✅
+
+### 1. One command for everything: `run_pipeline.sh`
+```bash
+cd ~/github-projects/ssb-kpi-pipeline
+bash run_pipeline.sh      # extract → load → dbt build, stops at the first error
+```
+- `set -euo pipefail` = stop immediately if any step fails (no half-finished runs).
+- First full run: 27 Dec 2026, all 3 stages OK, 7/7 tests passed.
+
+### 2. `requirements.txt`
+Lists the packages (`requests`, `google-cloud-bigquery`, `dbt-core`, `dbt-bigquery`) so anyone can set up with `pip install -r requirements.txt`.
+
+### 3. README
+Front page on GitHub: Mermaid flow diagram (GitHub draws it), what each step does, the SSB validation (2025 matches to one decimal), how to run, folder layout.
+
+### 4. Lineage picture
+```bash
+cd kpi_dbt && dbt docs generate && dbt docs serve
+```
+Blue circle (bottom right) → screenshot (Cmd+Shift+4) → save as `docs/lineage.png`.
+
+### Ideas for later
+- GitHub Actions to run the pipeline every month
+- A small dashboard (Looker Studio / Power BI) on `kpi_yearly_change`
+- Switch to SSB's newer 2025 = 100 tables
 
 ---
 
